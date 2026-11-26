@@ -149,6 +149,28 @@ accepted and ignored — the agent owns them too. Some OpenAI clients send
 `tool_choice: "auto"` or `response_format: {"type": "text"}` by default; those
 count as set and are refused, so strip them.
 
+**Pass-through mode.** An agent your organization sets to `engine_mode:
+"monitor"` skips the rules: Magnus forwards your messages — system prompt and
+history included — to the provider your organization allows, runs its input
+policies, records the call and answers in the same shape. Use `chat()` and send
+the history yourself; `temperature` and `max_tokens` are honoured (bounded).
+The reply says so in `reply.magnus?.engine_mode`, and `reply.magnus?.policy` tells you what the policies did; a
+refused input comes back with `finish_reason` `"content_filter"` and no text.
+It is the way to put Magnus between an application and the model before any
+rule exists — every plan has it, Free included — and to turn the rules on
+later, agent by agent. The wire details are in
+[CONTRACT.md](CONTRACT.md#pass-through-mode).
+
+```ts
+const reply = await client.chat(agent, [
+  { role: "system", content: "You are Acme's internal assistant." },
+  { role: "user", content: "What is the vacation policy?" },
+], { user: "jane@acme.com", extraBody: { temperature: 0.2 } });
+if (reply.choices[0].finish_reason === "content_filter") {
+  console.log(reply.magnus?.policy?.hits);
+}
+```
+
 **Some limits answer 200.** When an end user, the organization or its plan runs
 out of turns, the turn returns HTTP 200 with a sentence instead of an answer,
 `usage_source: "estimated"` and no trace id, not a 429. The list is in
@@ -302,7 +324,7 @@ key for a test agent.
 | `new MagnusClient({ baseUrl, apiKey, user?, timeout?, maxRetries?, authScheme? })` | |
 | `health()` | unauthenticated reachability probe |
 | `listAgents()` / `getAgent(id)` | agents; an unknown id is `null` |
-| `chat(agent, messages, opts?)` | one buffered turn |
+| `chat(agent, messages, opts?)` | one buffered turn; for a pass-through agent, the whole history you keep |
 | `streamChat(agent, messages, opts?)` | one streamed turn |
 | `sendMessage(agent, content, opts?)` | text in, text out |
 | `conversation(agent, { user?, sessionId? })` | a thread for one end user: `.send()`, `.stream()`, `.reset()`; after each turn `.lastTraceId`, `.lastUsageSource` and `.handoff`; the team's replies with `.updates()` and `.follow({ intervalMs?, signal? })` |

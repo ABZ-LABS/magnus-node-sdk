@@ -54,13 +54,29 @@ export interface MagnusExtensions {
    * character heuristic, used by turns that never reached an LLM. Anyone
    * metering or billing off `usage` has to be able to tell them apart.
    */
-  usage_source: "measured" | "estimated";
+  usage_source: "measured" | "estimated" | "none";
   /**
    * True while a person from the team owns the conversation: the turn where
    * the agent hands off, and every turn after it, whose reply is a fixed
    * notice. A server older than the field omits it; that is not a handoff.
    */
   handoff?: boolean;
+  /**
+   * `"monitor"` on a pass-through turn: the agent skipped the rules and the
+   * caller's messages reached the model as sent. Absent on a governed turn
+   * and on servers before the field; read a missing value as governed.
+   */
+  engine_mode?: "governed" | "monitor";
+  /**
+   * What the policies did on a pass-through turn. `blocked` means no model
+   * ran: the choice's `finish_reason` is `"content_filter"` and its content is
+   * empty. Absent on a governed turn.
+   */
+  policy?: {
+    blocked: boolean;
+    hits: Array<{ policy_id: string; category?: string; severity?: string; reason?: string }>;
+    message?: string | null;
+  };
 }
 
 /** A reply a person from the team wrote in the dashboard. */
